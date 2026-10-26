@@ -31,11 +31,16 @@ def test_parse_duration_rejects(text):
     ("tomorrow 7:30 am", datetime(2026, 10, 16, 7, 30)),
     ("today at 6pm", datetime(2026, 10, 15, 18, 0)),
     ("on monday at 8am", datetime(2026, 10, 19, 8, 0)),
+    ("tonight", datetime(2026, 10, 15, 21, 0)),
+    ("tonight at 8", datetime(2026, 10, 15, 20, 0)),     # bare hour tonight means pm
+    ("tonight at 10:30", datetime(2026, 10, 15, 22, 30)),
+    ("tonight at 11pm", datetime(2026, 10, 15, 23, 0)),
+    ("tonight at 20:15", datetime(2026, 10, 15, 20, 15)),
 ])
 def test_parse_when_ok(text, expected):
     assert parse_when(text, NOW) == expected
 
 
-@pytest.mark.parametrize("text", ["at work in 10 minutes", "at 25:00", "at 13pm", "today at 8am", "whenever", "in banana", ""])
+@pytest.mark.parametrize("text", ["at work in 10 minutes", "at 25:00", "at 13pm", "today at 8am", "tonight at 8am", "whenever", "in banana", ""])
 def test_parse_when_is_strict(text):
     assert parse_when(text, NOW) is None

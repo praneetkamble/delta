@@ -84,6 +84,8 @@ def parse_when(text: str, now: datetime | None = None) -> datetime | None:
     clock = _parse_clock(rest)
     if not clock:
         return None
+    if t.startswith("tonight") and not re.search(r"[ap]\.?m\.?$", rest.strip()) and 1 <= clock[0] < 12:
+        clock = (clock[0] + 12, clock[1])  # "tonight at 8" means 8 pm, not 8 am
     dt = now.replace(hour=clock[0], minute=clock[1], second=0, microsecond=0)
     if day_offset is not None:
         dt += timedelta(days=day_offset)
