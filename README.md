@@ -7,7 +7,7 @@ offline with built-in commands, and can optionally use an AI model (local or clo
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-local%20web%20UI-009688?logo=fastapi&logoColor=white)
 ![Platform](https://img.shields.io/badge/target-Windows-0078D4)
-![Tests](https://img.shields.io/badge/tests-693%20passing-2ea44f)
+![Tests](https://img.shields.io/badge/tests-704%20passing-2ea44f)
 ![Safety](https://img.shields.io/badge/safety-asks%20before%20risky%20actions-b3261e)
 
 ![Delta dashboard demo (demo mode: simulated values from the mock adapter)](docs/delta-demo.gif)
@@ -25,7 +25,7 @@ Full steps, options and troubleshooting are in [Install on Windows](#install-on-
 
 ![Delta OS dashboard (demo mode: the mock adapter's simulated values)](docs/dashboard-desktop.png)
 
-> **Status: v0.1. Built and tested on Linux with a mock adapter (693 automated tests). On one real Windows PC the Windows self-test passes and the Groq-backed chat works. Hardware controls (volume, brightness, lock, sleep, shutdown, media keys), voice and hotkeys are still unproven on real Windows.**
+> **Status: v0.1. Built and tested on Linux with a mock adapter (704 automated tests). On one real Windows PC the Windows self-test passes and the Groq-backed chat works. Hardware controls (volume, brightness, lock, sleep, shutdown, media keys), voice and hotkeys are still unproven on real Windows.**
 > See [What was tested, and what was not](#what-was-tested-and-what-was-not). Please read it before relying on Delta.
 
 ---
@@ -285,7 +285,7 @@ Full details: [docs/SAFETY.md](docs/SAFETY.md). Design: [docs/ARCHITECTURE.md](d
 
 ## What was tested, and what was not
 
-**Tested (automatically, on Linux, Python 3.13): 693 test cases from 374 test functions, all passing** (`pytest`, ~40 s; 375 / 192 before the dashboard, 64 / 53 added for it, 254 / 129 added for Vibe Coding), using the **mock adapter**:
+**Tested (automatically, on Linux, Python 3.13): 704 test cases from 379 test functions, all passing** (`pytest`, ~40 s; 375 / 192 before the dashboard, 64 / 53 added for it, 254 / 129 added for Vibe Coding), using the **mock adapter**:
 
 * the permission policy: levels, per-call classification, overrides, config can't weaken "always asks";
 * the folder sandbox, including symlinks, `..`, UNC/drive paths and Windows path rules (`ntpath`);
