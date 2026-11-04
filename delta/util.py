@@ -4,8 +4,12 @@ from datetime import datetime, timedelta
 
 
 def fmt_bytes(n: float) -> str:
-    for unit in ("B", "KB", "MB", "GB", "TB"):
-        if abs(n) < 1024 or unit == "TB":
+    units = ("B", "KB", "MB", "GB", "TB")
+    for i, unit in enumerate(units):
+        # Compare the value as it will be printed, so 1023.6 B or 1048575 B
+        # roll over to the next unit instead of showing "1024 B" / "1024.0 KB".
+        shown = round(n) if unit == "B" else round(n, 1)
+        if abs(shown) < 1024 or i == len(units) - 1:
             return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
         n /= 1024
     return f"{n:.1f} TB"
