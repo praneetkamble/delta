@@ -77,5 +77,8 @@ voice:
   hotkey: ctrl+alt+space      # press once, speak, stop talking: Delta transcribes and answers
   stt_backend: auto           # auto | faster-whisper (offline) | google (online)
   whisper_model: base.en
+  whisper_compute_type: float32   # int8 is faster; try it, but it produced garbled text on one test machine
   speak_replies: true
+  tts_backend: auto           # auto | piper | pyttsx3 | none   (auto = Piper if piper_model is set, else Windows voice)
+  piper_model: ""             # e.g. C:/Delta/voices/en_US-lessac-medium.onnx  (keep the .onnx.json next to it)
   max_record_s: 15

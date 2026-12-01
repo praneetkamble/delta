@@ -1,0 +1,33 @@
+$ python -m delta voice-file d1.wav --reply-wav d1-reply.wav
+heard › What time is it?
+delta › It's 2:59 PM on Sunday, 29 November 2026.
+(spoken reply saved to /tmp/dv/d1-reply.wav)
+# took 4972 ms (includes loading both models)
+
+$ python -m delta voice-file d2.wav --reply-wav d2-reply.wav
+heard › Set the volume to 30.
+delta › Volume set to 30%.
+(spoken reply saved to /tmp/dv/d2-reply.wav)
+# took 5189 ms (includes loading both models)
+
+$ python -m delta voice-file d3.wav --reply-wav d3-reply.wav
+heard › How much battery do I have?
+delta › Battery: 78% (on battery, about 4h left)
+(spoken reply saved to /tmp/dv/d3-reply.wav)
+# took 12985 ms (includes loading both models)
+
+$ python -m delta voice-file d4.wav d4yes.wav --reply-wav d4-reply.wav
+heard › Delete old notes.txt
+heard › Yes.
+delta › Needs your approval: Move /tmp/dv/home/Documents/old notes.txt (18 B) to the Recycle Bin.
+delta › Say yes to confirm, or no to cancel.
+delta › Moved old notes.txt to the Recycle Bin (you can restore it from there).
+(spoken reply saved to /tmp/dv/d4-reply.wav)
+# took 14376 ms (includes loading both models)
+
+$ python -m delta voice-file d5.wav --reply-wav d5-reply.wav
+heard › Remind me at 6 p.m. to call mom.
+delta › Okay, I'll remind you to call mom today 6:00 PM. (#1)
+(spoken reply saved to /tmp/dv/d5-reply.wav)
+# took 4735 ms (includes loading both models)
+
