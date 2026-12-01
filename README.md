@@ -7,7 +7,7 @@ offline with built-in commands, and can optionally use an AI model (local or clo
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-local%20web%20UI-009688?logo=fastapi&logoColor=white)
 ![Platform](https://img.shields.io/badge/target-Windows-0078D4)
-![Tests](https://img.shields.io/badge/tests-704%20passing-2ea44f)
+![Tests](https://img.shields.io/badge/tests-734%20passing-2ea44f)
 ![Safety](https://img.shields.io/badge/safety-asks%20before%20risky%20actions-b3261e)
 
 ![Delta dashboard demo (demo mode: simulated values from the mock adapter)](docs/delta-demo.gif)
@@ -25,7 +25,7 @@ Full steps, options and troubleshooting are in [Install on Windows](#install-on-
 
 ![Delta OS dashboard (demo mode: the mock adapter's simulated values)](docs/dashboard-desktop.png)
 
-> **Status: v0.1. Built and tested on Linux with a mock adapter (704 automated tests). On one real Windows PC the Windows self-test passes and the Groq-backed chat works. Hardware controls (volume, brightness, lock, sleep, shutdown, media keys), voice and hotkeys are still unproven on real Windows.**
+> **Status: v0.1. Built and tested on Linux with a mock adapter (734 automated tests). On one real Windows PC the Windows self-test passes and the Groq-backed chat works. Hardware controls (volume, brightness, lock, sleep, shutdown, media keys), voice and hotkeys are still unproven on real Windows.**
 > See [What was tested, and what was not](#what-was-tested-and-what-was-not). Please read it before relying on Delta.
 
 ---
@@ -196,6 +196,55 @@ With a cloud model, text Delta reads for you (files, pages, clipboard) is sent t
 `install.ps1 -Voice` installs `faster-whisper`, `sounddevice` and `pyttsx3`. Then set `voice: {enabled: true}` in `config.yaml` (or start with `python -m delta serve --voice`). Press **Ctrl+Alt+Space** once, speak, stop talking: Delta transcribes and answers aloud. (Not hold-to-talk and no wake word yet.) Without it, Delta falls back to Google speech recognition via `SpeechRecognition` if installed (sends audio to Google). The first use downloads the `base.en` speech model (roughly 150 MB).
 Spoken confirmations work the same as typed: say "yes" or "no".
 
+**A nicer offline voice (Piper).** The default Windows voice (SAPI5 through pyttsx3) sounds robotic. If you want a more natural voice that still runs offline:
+
+```powershell
+.venv\Scripts\pip install piper-tts
+# download a voice: both files, into one folder (63 MB for this one)
+# https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/lessac/medium
+#   en_US-lessac-medium.onnx  and  en_US-lessac-medium.onnx.json
+```
+
+Then in `config.yaml`:
+
+```yaml
+voice:
+  tts_backend: auto        # auto | piper | pyttsx3 | none
+  piper_model: C:/Delta/voices/en_US-lessac-medium.onnx
+```
+
+With `auto`, Delta uses Piper when `piper_model` points at a real file and `piper-tts` is installed, and otherwise falls back to the Windows voice. Note that `piper-tts` is GPL-3.0 licensed; it is an optional install, not bundled with Delta.
+
+**Voice without a microphone (`voice-file`).** You can give Delta a recorded WAV instead of talking live. This is handy for testing voice on a machine with no mic, and it is how I tested the whole voice path end to end:
+
+```
+python -m delta voice-file request.wav                       # transcribe, run, print the reply
+python -m delta voice-file delete.wav yes.wav                # the 2nd file answers the "are you sure?" question
+python -m delta voice-file request.wav --reply-wav reply.wav # also save Delta's spoken answer (needs Piper)
+python -m delta say "volume 30" --reply-wav reply.wav        # typed command, spoken answer
+```
+
+If a risky action needs approval and there is no second file saying "yes", the action is cancelled. Same rule as everywhere else in Delta: nothing risky happens without a yes.
+
+What I measured (Linux box, CPU only, mock adapter, `base.en` + `en_US-lessac-medium`, request audio made with Piper rather than a human voice):
+
+| Request (spoken by Piper) | Whisper heard | Delta did |
+|---|---|---|
+| "What time is it?" | What time is it? | told the time |
+| "Set the volume to thirty." | Set the volume to 30. | volume 30% (mock) |
+| "How much battery do I have?" | How much battery do I have? | battery (mock values) |
+| "Delete old notes dot t x t." + "Yes." | Delete old notes.txt / Yes. | asked first, then moved it to the trash |
+| "Remind me at six p.m. to call mom." | Remind me at 6 p.m. to call mom. | reminder at 6:00 PM |
+
+5 out of 5 were transcribed correctly and did the right thing. Runs took between 4.7 and 14.4 s, most of it loading the two models (the shortest were about 5 s; the battery run took 13 s and the two-file delete run 14 s). The log is in [`docs/voice-file-demo.txt`](docs/voice-file-demo.txt) and there is a 53-second video with the real audio in [`docs/voice-file-demo.mp4`](docs/voice-file-demo.mp4).
+
+Two things this testing turned up and fixed:
+
+* Whisper writes times as "6 p.m.", which the command parser didn't understand ("I didn't catch that"). Voice transcripts now turn "p.m." / "a.m." into "pm" / "am" before they are parsed.
+* With `compute_type="int8"` (the old hard-coded setting), whisper on the test box produced garbled text such as "What time isphia?Quantity". `float32` gave clean text on the same files. The default is now `float32`, and you can switch back with `voice.whisper_compute_type: int8` if it works on your PC (it is faster).
+
+Still not tested: a real microphone, real speakers, a human voice with an Indian accent or background noise, and Piper on Windows.
+
 ---
 
 ## Using it
@@ -285,7 +334,7 @@ Full details: [docs/SAFETY.md](docs/SAFETY.md). Design: [docs/ARCHITECTURE.md](d
 
 ## What was tested, and what was not
 
-**Tested (automatically, on Linux, Python 3.13): 704 test cases from 379 test functions, all passing** (`pytest`, ~40 s; 375 / 192 before the dashboard, 64 / 53 added for it, 254 / 129 added for Vibe Coding), using the **mock adapter**:
+**Tested (automatically, on Linux, Python 3.13): 734 test cases from 403 test functions, all passing** (`pytest`, ~35 s; 375 / 192 before the dashboard, 64 / 53 added for it, 254 / 129 added for Vibe Coding, 30 / 24 added for voice files and Piper), using the **mock adapter**:
 
 * the permission policy: levels, per-call classification, overrides, config can't weaken "always asks";
 * the folder sandbox, including symlinks, `..`, UNC/drive paths and Windows path rules (`ntpath`);
@@ -306,7 +355,7 @@ The `.ps1` scripts and the PyInstaller spec parse without syntax errors (PowerSh
 
 * `adapters/windows.py` (pywin32, pycaw, brightness, media keys, toasts, window control, taskkill, shutdown, Recycle Bin, clipboard, OCR);
 * global hotkeys (`RegisterHotKey`) and the kill-switch hotkey;
-* voice (microphone, faster-whisper, pyttsx3) and the Google fallback;
+* voice with a real microphone and speakers (pyttsx3, Piper playback through `winsound`) and the Google fallback. The WAV-file path (`voice-file`: faster-whisper, then Piper) was run for real on Linux, see [Optional: voice](#optional-voice);
 * `install.ps1`, `run.bat`, `scripts/startup.ps1` (start-on-login), only syntax-parsed, never executed;
 * the PyInstaller build (`delta.spec` has never been built);
 * real LLMs (Ollama, OpenAI, Groq, …): only mock endpoints were used, so tool-calling quality with real models is unknown (this matters most for Vibe Coding);

@@ -1,4 +1,4 @@
-"""Command line: serve (web UI + scheduler + hotkeys), chat, say, doctor, selftest, tools, audit."""
+"""Command line: serve (web UI + scheduler + hotkeys), chat, say, voice-file, doctor, selftest, tools, audit."""
 from __future__ import annotations
 
 import argparse
@@ -18,9 +18,10 @@ from .context import build_context
 log = logging.getLogger("delta")
 
 
-def _interactive_reply(engine, text: str, session: str = "cli") -> None:
+def _interactive_reply(engine, text: str, session: str = "cli") -> list[str]:
     reply = engine.handle_message(text, session=session)
     print(reply.text)
+    said = [reply.text]
     while engine.pending:
         p = list(engine.pending.values())[0]
         try:
@@ -29,6 +30,25 @@ def _interactive_reply(engine, text: str, session: str = "cli") -> None:
             ans = "n"
         res = engine.resolve(p.id, ans in ("y", "yes"), via="cli")
         print(res.text)
+        said.append(res.text)
+    return said
+
+
+def _write_reply_wav(cfg, texts: list[str], out: str) -> int:
+    """Speak the replies into a WAV file with Piper (offline). Returns 0, or 1 with a message if Piper isn't set up."""
+    from .voice import choose_tts_backend, load_piper_voice, piper_wav_bytes, shorten_for_speech
+    model = cfg.get("voice.piper_model", "") or ""
+    try:
+        if choose_tts_backend("piper", model) != "piper":
+            raise ValueError("piper not selected")
+        voice = load_piper_voice(Path(model).expanduser())
+    except (ValueError, ImportError) as e:
+        print(f"Can't write {out}: {e}. Install piper-tts and set voice.piper_model to a downloaded .onnx voice (see README).")
+        return 1
+    text = shorten_for_speech(" ".join(t for t in texts if t), limit=600)
+    Path(out).write_bytes(piper_wav_bytes(voice, text))
+    print(f"(spoken reply saved to {out})")
+    return 0
 
 
 def cmd_serve(args) -> int:
@@ -56,10 +76,11 @@ def cmd_serve(args) -> int:
     try:
         hk.add(str(cfg.get("safety.kill_switch_hotkey", "ctrl+alt+shift+k")), lambda: engine.kill("global hotkey"))
         if cfg.get("voice.enabled") or args.voice:
-            from .voice import Listener, Speaker, VoiceController
-            speaker = Speaker() if cfg.get("voice.speak_replies", True) else None
+            from .voice import Listener, VoiceController, make_speaker
+            speaker = make_speaker(cfg)
             vc = VoiceController(engine, Listener(cfg.get("voice.stt_backend", "auto"), cfg.get("voice.whisper_model", "base.en"),
-                                                  int(cfg.get("voice.max_record_s", 15))), speaker)
+                                                  int(cfg.get("voice.max_record_s", 15)),
+                                                  str(cfg.get("voice.whisper_compute_type", "float32"))), speaker)
             if speaker:
                 ctx.speak = speaker.say
             voice_trigger = vc.trigger
@@ -129,7 +150,53 @@ def cmd_chat(args) -> int:
 def cmd_say(args) -> int:
     cfg = load_config(args.config, {"safety.dry_run": True} if args.dry_run else None)
     ctx = build_context(cfg)
-    _interactive_reply(ctx.engine, " ".join(args.text))
+    said = _interactive_reply(ctx.engine, " ".join(args.text))
+    if args.reply_wav:
+        return _write_reply_wav(cfg, said, args.reply_wav)
+    return 0
+
+
+class _Collect:
+    def __init__(self):
+        self.said: list[str] = []
+
+    def say(self, text: str) -> None:
+        self.said.append(text)
+
+
+def cmd_voice_file(args) -> int:
+    """Voice without a microphone: the first WAV is the request, an optional second WAV answers a yes/no confirmation."""
+    from .voice import FileListener, Listener, VoiceController
+    cfg = load_config(args.config, {"safety.dry_run": True} if args.dry_run else None)
+    for f in args.wav:
+        if not Path(f).is_file():
+            print(f"No such file: {f}")
+            return 1
+    ctx = build_context(cfg)
+    engine = ctx.engine
+    stt = Listener(str(cfg.get("voice.stt_backend", "auto")), str(cfg.get("voice.whisper_model", "base.en")),
+                   compute_type=str(cfg.get("voice.whisper_compute_type", "float32")))
+    heard_log: list[str] = []
+
+    def transcribe(path):
+        text = stt.transcribe(path)
+        heard_log.append(text)
+        print(f"heard › {text}")
+        return text
+
+    out = _Collect()
+    VoiceController(engine, FileListener(list(args.wav), transcribe), out, session="voice-file").trigger()
+    for t in out.said:
+        print(f"delta › {t}")
+    if engine.pending:  # nobody said yes: the safe default is to cancel
+        for pid in list(engine.pending):
+            r = engine.resolve(pid, False, via="voice-file")
+            print(f"delta › {r.text}")
+            out.said.append(r.text)
+    if not heard_log or not heard_log[0]:
+        return 1
+    if args.reply_wav:
+        return _write_reply_wav(cfg, out.said, args.reply_wav)
     return 0
 
 
@@ -169,7 +236,7 @@ def cmd_doctor(args) -> int:
     print(f"  Data dir    {cfg.data_dir}")
     core = ["fastapi", "uvicorn", "httpx", "yaml", "psutil", "send2trash", "pydantic"]
     win = ["win32gui", "pycaw", "comtypes", "PIL", "pyperclip"] if sys.platform == "win32" else []
-    opt = ["pytesseract", "faster_whisper", "sounddevice", "speech_recognition", "pyttsx3", "screen_brightness_control"]
+    opt = ["pytesseract", "faster_whisper", "sounddevice", "speech_recognition", "pyttsx3", "piper", "screen_brightness_control"]
     print("  Required    " + ", ".join(f"{m}:{'ok' if _have(m) else 'MISSING'}" for m in core + win))
     print("  Optional    " + ", ".join(f"{m}:{'ok' if _have(m) else '-'}" for m in opt))
     for p in ctx.config.allowed_folders:
@@ -245,6 +312,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("chat", help="interactive terminal chat")
     sy = sub.add_parser("say", help="run one command")
     sy.add_argument("text", nargs="+")
+    sy.add_argument("--reply-wav", metavar="OUT.wav", help="also speak the reply into a WAV file (needs Piper)")
+    vf = sub.add_parser("voice-file", help="run a spoken command from a WAV file (no microphone needed)")
+    vf.add_argument("wav", nargs="+", help="request.wav [answer.wav]; the optional second file answers yes/no")
+    vf.add_argument("--reply-wav", metavar="OUT.wav", help="speak Delta's reply into a WAV file (needs Piper)")
     sub.add_parser("doctor", help="check the installation")
     sub.add_parser("selftest", help="check each platform capability")
     sub.add_parser("tools", help="list tools and permission levels")
@@ -254,7 +325,7 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.WARNING, format="%(levelname)s %(message)s")
     if args.cmd is None:
         args.cmd, args.port, args.no_browser, args.voice = "serve", None, False, False
-    return {"serve": cmd_serve, "open": cmd_open, "chat": cmd_chat, "say": cmd_say, "doctor": cmd_doctor,
+    return {"serve": cmd_serve, "open": cmd_open, "chat": cmd_chat, "say": cmd_say, "voice-file": cmd_voice_file, "doctor": cmd_doctor,
             "selftest": cmd_selftest, "tools": cmd_tools, "audit": cmd_audit}[args.cmd](args)
 
 

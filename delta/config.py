@@ -70,7 +70,10 @@ DEFAULTS: dict[str, Any] = {
         "hotkey": "ctrl+alt+space",
         "stt_backend": "auto",  # auto | faster-whisper | google
         "whisper_model": "base.en",
+        "whisper_compute_type": "float32",  # int8 is faster but gave garbled text (ctranslate2 4.9.1, Linux test box)
         "speak_replies": True,
+        "tts_backend": "auto",  # auto | piper | pyttsx3 | none ; auto = Piper if piper_model is set and piper-tts is installed
+        "piper_model": "",  # path to a Piper voice, e.g. C:/Delta/voices/en_US-lessac-medium.onnx (its .onnx.json must sit next to it)
         "max_record_s": 15,
     },
 }
